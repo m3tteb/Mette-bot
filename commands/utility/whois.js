@@ -36,11 +36,16 @@ const stmtByMC    = db.prepare(`SELECT * FROM linked_accounts WHERE mc_username 
       row = stmtByMC.get(mcUsername);
     } else if (discordUser) {
       row = stmtGet.get(discordUser.id);
-    } 
+    } else{
+         return interaction.reply({
+        content: 'Make sure to fill in one of the options',
+        ephemeral: true,
+      });
+    }
 
     if (!row) {
       return interaction.reply({
-        content: 'Make sure to fill in one of the options',
+        content: 'Username not found in DataBase',
         ephemeral: true,
       });
     }
