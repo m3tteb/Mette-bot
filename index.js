@@ -18,12 +18,37 @@ const db = new Database('linked_accounts.db');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS linked_accounts (
-    discord_id   TEXT PRIMARY KEY,
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    discord_id   TEXT NOT NULL,
     discord_tag  TEXT NOT NULL,
-    mc_username  TEXT NOT NULL UNIQUE,
-    linked_at    TEXT NOT NULL
+    mc_username  TEXT NOT NULL,
+    linked_at    TEXT NOT NULL,
+    UNIQUE(mc_username),
+    UNIQUE(discord_id, mc_username)
   )
 `);
+
+// Migrate old schema (discord_id PRIMARY KEY) to new multi-account schema if needed
+const tableInfo = db.prepare('PRAGMA table_info(linked_accounts)').all();
+const isOldSchema = tableInfo.some(col => col.name === 'discord_id' && col.pk === 1);
+if (isOldSchema) {
+  db.exec(`
+    ALTER TABLE linked_accounts RENAME TO linked_accounts_old;
+    CREATE TABLE linked_accounts (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      discord_id   TEXT NOT NULL,
+      discord_tag  TEXT NOT NULL,
+      mc_username  TEXT NOT NULL,
+      linked_at    TEXT NOT NULL,
+      UNIQUE(mc_username),
+      UNIQUE(discord_id, mc_username)
+    );
+    INSERT INTO linked_accounts (discord_id, discord_tag, mc_username, linked_at)
+      SELECT discord_id, discord_tag, mc_username, linked_at FROM linked_accounts_old;
+    DROP TABLE linked_accounts_old;
+  `);
+  console.log('Migrated linked_accounts to multi-account schema.');
+}
 
 // const stmtLink    = db.prepare(`INSERT INTO linked_accounts (discord_id, discord_tag, mc_username, linked_at)
 //                                 VALUES (@discordId, @discordTag, @mcUsername, @linkedAt)

@@ -16,52 +16,45 @@ module.exports = {
     ),
 
 	async execute(interaction, db) {
-        const user=interaction.user
-        const stmtLink    = db.prepare(`INSERT INTO linked_accounts (discord_id, discord_tag, mc_username, linked_at)
-                                VALUES (@discordId, @discordTag, @mcUsername, @linkedAt)
-                                ON CONFLICT(discord_id) DO UPDATE SET
-                                  mc_username = excluded.mc_username,
-                                  discord_tag = excluded.discord_tag,
-                                  linked_at   = excluded.linked_at`);
-const stmtGet     = db.prepare(`SELECT * FROM linked_accounts WHERE discord_id = ?`);
-const stmtUnlink  = db.prepare(`DELETE FROM linked_accounts WHERE discord_id = ?`);
-const stmtByMC    = db.prepare(`SELECT * FROM linked_accounts WHERE mc_username = ? COLLATE NOCASE`);
+        const stmtByMC      = db.prepare(`SELECT * FROM linked_accounts WHERE mc_username = ? COLLATE NOCASE`);
+        const stmtGetAll    = db.prepare(`SELECT * FROM linked_accounts WHERE discord_id = ? ORDER BY linked_at ASC`);
 
-    const mcUsername   = interaction.options.getString('minecraft_username');
-    const discordUser  = interaction.options.getUser('discord_user');
+        const mcUsername  = interaction.options.getString('minecraft_username');
+        const discordUser = interaction.options.getUser('discord_user');
 
-    let row;
-
-    if (mcUsername) {
-      row = stmtByMC.get(mcUsername);
-    } else if (discordUser) {
-      row = stmtGet.get(discordUser.id);
-    } else{
-         return interaction.reply({
-        content: 'Make sure to fill in one of the options',
-        ephemeral: true,
-      });
-    }
-
-    if (!row) {
-      return interaction.reply({
-        content: 'Username not found in DataBase',
-        ephemeral: true,
-      });
-    }
-
-    const linkedDate = new Date(row.linked_at).toLocaleDateString('en-US', {
-      year: 'numeric', month: 'short', day: 'numeric',
-    });
-
-    return interaction.reply({
-      content: [
-        `**Linked Account**`,
-        `Discord: <@${row.discord_id}> (${row.discord_tag})`,
-        `Minecraft: ${row.mc_username}`,
-        `Linked on: ${linkedDate}`,
-      ].join('\n'),
-      ephemeral: true,
-    });
+        if (mcUsername) {
+          const row = stmtByMC.get(mcUsername);
+          if (!row) {
+            return interaction.reply({ content: 'Username not found in database.', ephemeral: true });
+          }
+          const linkedDate = new Date(row.linked_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+          return interaction.reply({
+            content: [
+              `**Linked Account**`,
+              `Discord: <@${row.discord_id}> (${row.discord_tag})`,
+              `Minecraft: ${row.mc_username}`,
+              `Linked on: ${linkedDate}`,
+            ].join('\n'),
+            ephemeral: true,
+          });
+        } else if (discordUser) {
+          const rows = stmtGetAll.all(discordUser.id);
+          if (!rows.length) {
+            return interaction.reply({ content: 'That Discord user has no linked Minecraft accounts.', ephemeral: true });
+          }
+          const accountLines = rows.map(r => {
+            const linkedDate = new Date(r.linked_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+            return `• **${r.mc_username}** (linked ${linkedDate})`;
+          });
+          return interaction.reply({
+            content: [
+              `**Linked Accounts for <@${discordUser.id}> (${rows[0].discord_tag})**`,
+              ...accountLines,
+            ].join('\n'),
+            ephemeral: true,
+          });
+        } else {
+          return interaction.reply({ content: 'Make sure to fill in one of the options.', ephemeral: true });
+        }
         },
 };
