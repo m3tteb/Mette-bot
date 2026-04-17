@@ -9,6 +9,7 @@ const client = new Client({
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.GuildMessageReactions,
+        GatewayIntentBits.GuildMembers,
     ],
     partials: [Partials.Message, Partials.Channel, Partials.Reaction],
 });
@@ -60,6 +61,7 @@ if (isOldSchema) {
 // const stmtUnlink  = db.prepare(`DELETE FROM linked_accounts WHERE discord_id = ?`);
 // const stmtByMC    = db.prepare(`SELECT * FROM linked_accounts WHERE mc_username = ? COLLATE NOCASE`);
 
+const registerLeaveHandler = require('./commands/utility/leave')
 const LinkCommand=require('./commands/utility/link')
 const UnlinkCommand=require('./commands/utility/unlink')
 const WhoisCommand=require('./commands/utility/whois')
@@ -108,6 +110,8 @@ for (const folder of commandFolders) {
 		}
 	}
 }
+
+registerLeaveHandler(client, db);
 
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand()) return;
